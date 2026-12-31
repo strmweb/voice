@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Отправка голоса в эфир</title>
+<title>Голос в эфир</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -28,7 +28,6 @@
     gap: 12px;
   }
   h1 { font-size: 18px; color: #bf94ff; }
-  .note { font-size: 12px; color: #adadb8; line-height: 1.4; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   input[type="text"] {
     flex: 1;
@@ -65,7 +64,6 @@
 <body>
   <div class="card">
     <h1>Голос в эфир</h1>
-    <p class="note">Запиши короткое сообщение (до 15 сек), проверь в плеере и нажми «Отправить». Оно попадёт в очередь на стриме после речи бота.</p>
 
     <div class="row">
       <input type="text" id="senderInput" placeholder="Твоё имя / ник (необязательно)">
@@ -83,8 +81,8 @@
   </div>
 
 <script>
-const EMBEDDED_GIST_ID = '';
-const EMBEDDED_GIST_TOKEN = '';
+const EMBEDDED_GIST_ID = '6d63a2ac268ccd575141ba2a461147da';
+const EMBEDDED_GIST_TOKEN = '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';
 
 const $ = id => document.getElementById(id);
 
@@ -99,13 +97,6 @@ function setStatus(text, cls = '') {
   const box = $('statusBox');
   box.textContent = text;
   box.className = `status ${cls}`;
-}
-
-function getGistConfig() {
-  const params = new URLSearchParams(window.location.search);
-  const id = (EMBEDDED_GIST_ID || params.get('gist') || localStorage.getItem('voice_sender_gist_id') || '').trim();
-  const token = (EMBEDDED_GIST_TOKEN || localStorage.getItem('voice_sender_gist_token') || '').trim();
-  return { id, token };
 }
 
 function clearDraft() {
@@ -172,7 +163,7 @@ $('recBtn').onclick = async () => {
       $('sendBtn').disabled = false;
       $('clearBtn').disabled = false;
       $('recBtn').textContent = 'Записать (до 15с)';
-      setStatus(`Запись готова (${Math.round(draftDurationMs / 1000)}с). Проверь и нажми «Отправить».`);
+      setStatus(`Запись готова (${Math.round(draftDurationMs / 1000)}с).`);
     };
 
     mediaRecorder.start();
@@ -193,11 +184,6 @@ $('clearBtn').onclick = () => {
 
 $('sendBtn').onclick = async () => {
   if (!draftBlob || !draftBlob.size) return;
-  const { id, token } = getGistConfig();
-  if (!id || !token) {
-    setStatus('В коде не заполнены EMBEDDED_GIST_ID и EMBEDDED_GIST_TOKEN.', 'err');
-    return;
-  }
 
   const sender = ($('senderInput').value || '').trim() || 'Зритель';
   const payload = {
@@ -209,13 +195,13 @@ $('sendBtn').onclick = async () => {
   };
 
   $('sendBtn').disabled = true;
-  setStatus('Отправляю в эфир...');
+  setStatus('Отправляю...');
 
   try {
-    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(id)}`, {
+    const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(EMBEDDED_GIST_ID)}`, {
       method: 'PATCH',
       headers: {
-        'Authorization': `Bearer ${token}`,
+        'Authorization': `Bearer ${EMBEDDED_GIST_TOKEN}`,
         'Accept': 'application/vnd.github+json',
         'Content-Type': 'application/json'
       },
@@ -229,7 +215,7 @@ $('sendBtn').onclick = async () => {
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     clearDraft();
-    setStatus(`Голос от "${sender}" отправлен в очередь стрима.`, 'ok');
+    setStatus(`Голос от "${sender}" отправлен.`, 'ok');
   } catch (err) {
     $('sendBtn').disabled = false;
     setStatus(`Ошибка отправки: ${err.message}`, 'err');
