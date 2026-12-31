@@ -29,7 +29,7 @@
   }
   h1 { font-size: 18px; color: #bf94ff; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  input[type="text"] {
+  input[type="text"], input[type="password"] {
     flex: 1;
     min-width: 180px;
     background: #0e0e10;
@@ -70,6 +70,11 @@
     </div>
 
     <div class="row">
+      <input type="password" id="tokenInput" placeholder="Новый GitHub Token (ghp_...)">
+      <button type="button" class="secondary" id="saveTokenBtn">Сохранить</button>
+    </div>
+
+    <div class="row">
       <button type="button" id="recBtn">Записать (до 15с)</button>
       <button type="button" id="sendBtn" disabled>Отправить</button>
       <button type="button" class="secondary" id="clearBtn" disabled>Сбросить</button>
@@ -82,7 +87,7 @@
 
 <script>
 const EMBEDDED_GIST_ID = '6d63a2ac268ccd575141ba2a461147da';
-const EMBEDDED_GIST_TOKEN = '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';
+const TOKEN_STORAGE_KEY = 'voice_sender_gist_token';
 
 const $ = id => document.getElementById(id);
 
@@ -98,6 +103,31 @@ function setStatus(text, cls = '') {
   box.textContent = text;
   box.className = `status ${cls}`;
 }
+
+function getSavedToken() {
+  return ($('tokenInput').value || localStorage.getItem(TOKEN_STORAGE_KEY) || '').trim();
+}
+
+function loadToken() {
+  const saved = localStorage.getItem(TOKEN_STORAGE_KEY) || '';
+  if (saved) {
+    $('tokenInput').value = saved;
+    setStatus('Токен загружен из браузера. Готово к записи.', 'ok');
+  } else {
+    setStatus('Вставь новый GitHub Token и нажми «Сохранить».');
+  }
+}
+
+$('saveTokenBtn').onclick = () => {
+  const token = $('tokenInput').value.trim();
+  if (!token) {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setStatus('Токен очищен.');
+    return;
+  }
+  localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  setStatus('Токен сохранён в этом браузере.', 'ok');
+};
 
 function clearDraft() {
   draftBlob = null;
@@ -185,6 +215,12 @@ $('clearBtn').onclick = () => {
 $('sendBtn').onclick = async () => {
   if (!draftBlob || !draftBlob.size) return;
 
+  const token = getSavedToken();
+  if (!token) {
+    setStatus('Сначала вставь новый GitHub Token и нажми «Сохранить».', 'err');
+    return;
+  }
+
   const sender = ($('senderInput').value || '').trim() || 'Зритель';
   const payload = {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -201,7 +237,7 @@ $('sendBtn').onclick = async () => {
     const res = await fetch(`https://api.github.com/gists/${encodeURIComponent(EMBEDDED_GIST_ID)}`, {
       method: 'PATCH',
       headers: {
-        'Authorization': `Bearer ${EMBEDDED_GIST_TOKEN}`,
+        'Authorization': `Bearer ${token}`,
         'Accept': 'application/vnd.github+json',
         'Content-Type': 'application/json'
       },
@@ -221,6 +257,8 @@ $('sendBtn').onclick = async () => {
     setStatus(`Ошибка отправки: ${err.message}`, 'err');
   }
 };
+
+loadToken();
 </script>
 </body>
 </html>
